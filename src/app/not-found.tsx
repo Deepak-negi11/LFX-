@@ -24,12 +24,6 @@ export default function NotFound() {
 
   return (
     <div className="relative isolate overflow-hidden">
-      {/* Same small semicircle glow as the home page */}
-      <div
-        aria-hidden="true"
-        className="animate-breathe pointer-events-none absolute left-1/2 top-0 -z-10 h-[260px] w-[min(640px,92%)] rounded-b-full bg-[radial-gradient(ellipse_at_top,rgb(122_192_250/0.42),transparent_72%)] dark:bg-[radial-gradient(ellipse_at_top,rgb(122_192_250/0.4),rgb(0_154_255/0.12)_45%,transparent_72%)]"
-      />
-
       <div className="mx-auto max-w-3xl px-4 pb-24 pt-14 text-center sm:px-6 sm:pt-20">
         <p
           className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-3 py-1 text-[13px] font-medium text-muted backdrop-blur"
@@ -41,7 +35,7 @@ export default function NotFound() {
 
         {/* Big 404 sitting on a small bar chart */}
         <div className="animate-fade-up mt-6 flex flex-col items-center" style={delay(80)} aria-hidden="true">
-          <span className="bg-gradient-to-b from-[#009AFF] to-[#7AC0FA] bg-clip-text pb-2 font-display text-[112px] font-extrabold leading-none tracking-[-0.06em] text-transparent sm:text-[168px]">
+          <span className="pb-2 font-display text-[#0277D9] text-[112px] font-extrabold leading-none tracking-[-0.06em] sm:text-[168px]">
             404
           </span>
           <div className="mt-1 flex h-14 items-end gap-2">

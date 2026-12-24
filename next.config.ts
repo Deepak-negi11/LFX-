@@ -8,6 +8,8 @@ const basePath = process.env.BASE_PATH || "";
 const nextConfig: NextConfig = {
   output: "export",
   basePath,
+  // The explorer fetches /search-index.json itself, so it needs the base path too.
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   trailingSlash: true,
   images: { unoptimized: true },
   turbopack: {

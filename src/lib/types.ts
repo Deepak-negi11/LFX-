@@ -7,7 +7,7 @@ export type Term = {
   status: string | null;
 };
 
-/** A program accepting applications right now, for the "Open now" list. */
+/** A program for the "Open now" and "Opening soon" lists on the home page. */
 export type OpenProgram = {
   id: string;
   title: string;
@@ -15,8 +15,11 @@ export type OpenProgram = {
   orgSlug: string;
   orgName: string;
   term: string | null;
+  appsOpen: string | null;
   appsClose: string | null;
   paid: boolean | null;
+  /** the title says unpaid, so pay is settled even before a sponsor is listed */
+  unpaidInTitle: boolean;
   skills: string[];
 };
 
@@ -82,11 +85,22 @@ export type OrgSummary = {
   /** years with at least one sponsored program */
   paidYears: number[];
   skills: string[];
+  /**
+   * Merge keys (see lib/skills) of the org's skills beyond the top ones; the browser adds the
+   * keys of `skills` itself. Together they cover every skill, for search and the skill filter.
+   */
+  extraSkillKeys: string[];
   programCount: number;
   paidCount: number;
   menteeCount: number;
   accepting: boolean;
+  /** has a program listed on LFX that opens for applications later */
+  openingSoon: boolean;
   /** has a program running right now */
   inProgress: boolean;
   lastActive: string | null;
+  /** number of years with a term that has started (listed future terms not counted) */
+  yearsRun: number;
+  /** back-to-back years ending with the newest full LFX season */
+  streak: number;
 };

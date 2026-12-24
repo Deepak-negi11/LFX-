@@ -5,8 +5,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, GithubLogo } from "@phosphor-icons/react/dist/ssr";
 import { OrgLogo } from "@/components/org-logo";
 import { YearStack } from "@/components/year-stack";
-import { PaidTag } from "@/components/open-now";
-import { formatDate, getOrg, getSite } from "@/lib/data";
+import { PaidTag, StipendNote } from "@/components/open-now";
+import { formatDate, getOrg, getSite, isOpeningSoon, nextOpeningTerm, unpaidInTitle } from "@/lib/data";
 import { absUrl, jsonLd, SITE_NAME } from "@/lib/site";
 import type { Program } from "@/lib/types";
 
@@ -41,6 +41,7 @@ function yearSpan(years: number[]) {
 
 const STATUS_LABEL: Record<string, string> = {
   acceptance: "Accepting applications",
+  "open-soon": "Opening soon",
   "in-progress": "In progress",
   completed: "Completed",
 };
@@ -85,6 +86,9 @@ export default async function OrgPage({ params }: PageProps<"/org/[slug]">) {
             </h1>
             {org.accepting && (
               <span className="rounded-md bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok">Accepting now</span>
+            )}
+            {!org.accepting && org.programs.some(isOpeningSoon) && (
+              <span className="rounded-md border border-accent px-2 py-0.5 text-xs font-semibold text-accent">Opening soon</span>
             )}
           </div>
           <p className="mt-1 text-sm text-muted">{org.foundationFull}</p>
@@ -180,6 +184,11 @@ export default async function OrgPage({ params }: PageProps<"/org/[slug]">) {
         <h2 id="programs" className="text-lg font-semibold tracking-tight">
           All programs
         </h2>
+        {org.paidCount > 0 && (
+          <StipendNote className="mt-1 max-w-[70ch]">
+            The amount on a paid program is the sponsor funding LFX lists for it, usually one mentee&apos;s stipend.
+          </StipendNote>
+        )}
         <nav aria-label="Jump to year" className="mt-3 flex flex-wrap gap-1.5">
           {yearsDesc.map((y) => (
             <a
@@ -227,6 +236,8 @@ function ProgramItem({ p }: { p: Program }) {
   const termNames = [...new Set(p.terms.map((t) => t.name))];
   // LFX keeps some running terms marked "open", so only trust the deadline while the program is accepting.
   const open = p.status === "acceptance" ? p.terms.find((t) => t.status === "open" && t.appsClose) : undefined;
+  const soon = isOpeningSoon(p);
+  const next = soon ? nextOpeningTerm(p) : undefined;
   return (
     <li className="min-w-0 rounded-xl border border-line bg-surface p-5 shadow-card [overflow-wrap:anywhere] transition-transform duration-300 hover:-translate-y-0.5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -241,17 +252,19 @@ function ProgramItem({ p }: { p: Program }) {
           <span className="sr-only"> (opens on LFX)</span>
         </a>
         <div className="flex flex-wrap items-center gap-1.5">
-          <PaidTag paid={p.paid} amountUsd={p.amountUsd} />
+          <PaidTag paid={p.paid} amountUsd={p.amountUsd} upcoming={soon && !unpaidInTitle(p)} />
           <span
             className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
               p.status === "acceptance"
                 ? "bg-ok-soft text-ok"
-                : p.status === "in-progress"
-                  ? "bg-warn-soft text-warn"
-                  : "bg-surface-2 font-medium text-muted"
+                : soon
+                  ? "border border-accent text-accent"
+                  : p.status === "in-progress"
+                    ? "bg-warn-soft text-warn"
+                    : "bg-surface-2 font-medium text-muted"
             }`}
           >
-            {STATUS_LABEL[p.status] ?? p.status}
+            {soon ? STATUS_LABEL["open-soon"] : (STATUS_LABEL[p.status] ?? p.status)}
           </span>
         </div>
       </div>
@@ -262,6 +275,17 @@ function ProgramItem({ p }: { p: Program }) {
           <>
             {" · "}
             Applications close <time dateTime={open.appsClose}>{formatDate(open.appsClose)}</time>
+          </>
+        )}
+        {next?.appsOpen && (
+          <>
+            {" · "}
+            Applications open <time dateTime={next.appsOpen}>{formatDate(next.appsOpen)}</time>
+            {next.appsClose && (
+              <>
+                , close <time dateTime={next.appsClose}>{formatDate(next.appsClose)}</time>
+              </>
+            )}
           </>
         )}
       </p>

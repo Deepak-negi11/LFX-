@@ -3,12 +3,13 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, FunnelSimple, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { aliasFor, skillKey, skillKeysFor, wordStart } from "@/lib/skills";
 import type { OrgSummary } from "@/lib/types";
 import { OrgLogo } from "./org-logo";
 import { SortMenu } from "./sort-menu";
 import { YearStrip } from "./year-strip";
 
-type Sort = "programs" | "recent" | "mentees" | "name";
+type Sort = "programs" | "recent" | "years" | "mentees" | "name";
 
 type Filters = {
   q: string;
@@ -18,6 +19,7 @@ type Filters = {
   skills: string[];
   paidOnly: boolean;
   acceptingOnly: boolean;
+  soonOnly: boolean;
   sort: Sort;
 };
 
@@ -29,12 +31,14 @@ const EMPTY: Filters = {
   skills: [],
   paidOnly: false,
   acceptingOnly: false,
+  soonOnly: false,
   sort: "programs",
 };
 
 const SORTS: { value: Sort; label: string }[] = [
   { value: "programs", label: "Most programs" },
   { value: "recent", label: "Most recent" },
+  { value: "years", label: "Most years active" },
   { value: "mentees", label: "Most mentees" },
   { value: "name", label: "Name A to Z" },
 ];
@@ -47,9 +51,11 @@ function readUrl(): Filters {
     years: (p.get("years") ?? "").split(",").map(Number).filter(Boolean),
     allYears: p.get("every") === "1",
     foundation: p.get("foundation") ?? "",
-    skills: (p.get("skills") ?? "").split(",").filter(Boolean),
+    // Old links may use another spelling ("Golang"); show the merged name.
+    skills: [...new Set((p.get("skills") ?? "").split(",").filter(Boolean).map((s) => aliasFor(s) ?? s))],
     paidOnly: p.get("paid") === "1",
     acceptingOnly: p.get("accepting") === "1",
+    soonOnly: p.get("soon") === "1",
     sort: SORTS.some((s) => s.value === sort) ? (sort as Sort) : "programs",
   };
 }
@@ -63,6 +69,7 @@ function writeUrl(f: Filters) {
   if (f.skills.length) p.set("skills", f.skills.join(","));
   if (f.paidOnly) p.set("paid", "1");
   if (f.acceptingOnly) p.set("accepting", "1");
+  if (f.soonOnly) p.set("soon", "1");
   if (f.sort !== "programs") p.set("sort", f.sort);
   const qs = p.toString();
   window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
@@ -73,12 +80,15 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 export function Explorer({
   orgs,
   years,
+  steadyYears,
   foundations,
   skills,
   children,
 }: {
   orgs: OrgSummary[];
   years: number[];
+  /** recent full LFX seasons, for the "came every year" shortcut */
+  steadyYears: number[];
   foundations: { name: string; orgs: number }[];
   skills: { name: string; orgs: number }[];
   /** Page intro (heading, stats, open programs), shown above the results. */
@@ -88,6 +98,27 @@ export function Explorer({
   const [ready, setReady] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const q = useDeferredValue(f.q);
+  // Older program titles, fetched only once someone searches (keeps the page light).
+  const [titleIndex, setTitleIndex] = useState<Record<string, [string, number | null][]> | null>(null);
+  const indexRequested = useRef(false);
+  useEffect(() => {
+    if (!q.trim() || indexRequested.current) return;
+    indexRequested.current = true;
+    fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/search-index.json`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`search index: HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((idx) => setTitleIndex(idx))
+      .catch(() => {
+        indexRequested.current = false; // try again on the next search
+      });
+  }, [q]);
+  // Every skill key per org: the top skills' keys plus the extra ones sent by the server.
+  const keysBySlug = useMemo(
+    () => new Map(orgs.map((o) => [o.slug, new Set([...o.skills.flatMap(skillKeysFor), ...o.extraSkillKeys])])),
+    [orgs],
+  );
 
   // Restore filters from the URL once, after hydration.
   useEffect(() => {
@@ -104,54 +135,87 @@ export function Explorer({
   // "See all" in the Open now section turns on the accepting filter.
   useEffect(() => {
     const show = () => {
-      setF((cur) => ({ ...cur, acceptingOnly: true }));
+      setF((cur) => ({ ...cur, acceptingOnly: true, soonOnly: false }));
+      document.getElementById("results")?.scrollIntoView({ block: "start" });
+    };
+    // "See all" in the Opening soon section turns on the opening-soon filter.
+    const showSoon = () => {
+      setF((cur) => ({ ...cur, soonOnly: true, acceptingOnly: false }));
       document.getElementById("results")?.scrollIntoView({ block: "start" });
     };
     window.addEventListener("lfx:show-accepting", show);
-    return () => window.removeEventListener("lfx:show-accepting", show);
+    window.addEventListener("lfx:show-soon", showSoon);
+    return () => {
+      window.removeEventListener("lfx:show-accepting", show);
+      window.removeEventListener("lfx:show-soon", showSoon);
+    };
   }, []);
   const clearAll = () => setF((cur) => ({ ...EMPTY, sort: cur.sort }));
 
   const results = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const wantSkills = f.skills.map((s) => s.toLowerCase());
-    const list = orgs.filter((o) => {
-      if (needle) {
-        const hay = `${o.name} ${o.foundation} ${o.skills.join(" ")} ${o.latest?.title ?? ""}`.toLowerCase();
-        if (!hay.includes(needle)) return false;
+    // Word starts, so "rust" finds Rust but not "Zero-Trust", and "ai" skips "Maintainers".
+    const re = wordStart(needle);
+    // Another spelling of a merged skill ("golang", "wasm") still finds it.
+    const alias = needle ? (aliasFor(needle)?.toLowerCase() ?? null) : null;
+    const wantSkills = f.skills.map(skillKey);
+    const out: Result[] = [];
+    for (const o of orgs) {
+      const keys = keysBySlug.get(o.slug) ?? new Set<string>();
+      let hit: Result["hit"];
+      if (re) {
+        const direct =
+          // Word starts here too ("LF Decentralized Trust" is not a "rust" hit); camelCase names
+          // are split first, so "edge" still finds KubeEdge and "telemetry" finds OpenTelemetry.
+          re.test(o.name.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")) ||
+          re.test(o.foundation) ||
+          (alias !== null && keys.has(alias)) ||
+          [...keys].some((k) => re.test(k)) ||
+          (!!o.latest && re.test(o.latest.title));
+        if (!direct) {
+          // Only an older project matched: show that project on the card.
+          const older = titleIndex?.[o.slug]?.find(([t]) => re.test(t));
+          if (!older) continue;
+          hit = { title: older[0], year: older[1] };
+        }
       }
-      if (f.foundation && o.foundation !== f.foundation) return false;
-      if (f.acceptingOnly && !o.accepting) return false;
+      if (f.foundation && o.foundation !== f.foundation) continue;
+      if (f.acceptingOnly && !o.accepting) continue;
+      if (f.soonOnly && !o.openingSoon) continue;
       if (f.years.length) {
         const ok = f.allYears ? f.years.every((y) => o.years.includes(y)) : f.years.some((y) => o.years.includes(y));
-        if (!ok) return false;
+        if (!ok) continue;
       }
       if (f.paidOnly) {
         const ok = f.years.length ? f.years.some((y) => o.paidYears.includes(y)) : o.paidCount > 0;
-        if (!ok) return false;
+        if (!ok) continue;
       }
-      if (wantSkills.length) {
-        const have = o.skills.map((s) => s.toLowerCase());
-        if (!wantSkills.every((s) => have.includes(s))) return false;
-      }
-      return true;
-    });
+      if (wantSkills.length && !wantSkills.every((s) => keys.has(s))) continue;
+      out.push({ org: o, hit });
+    }
     const by: Record<Sort, (a: OrgSummary, b: OrgSummary) => number> = {
       programs: (a, b) => b.programCount - a.programCount || a.name.localeCompare(b.name),
       recent: (a, b) => (b.lastActive ?? "").localeCompare(a.lastActive ?? "") || b.programCount - a.programCount,
+      // Years that actually ran (future listings not counted), then an unbroken run up to the newest season.
+      years: (a, b) => b.yearsRun - a.yearsRun || b.streak - a.streak || b.programCount - a.programCount,
       mentees: (a, b) => b.menteeCount - a.menteeCount || a.name.localeCompare(b.name),
       name: (a, b) => a.name.localeCompare(b.name),
     };
-    return list.sort(by[f.sort]);
-  }, [orgs, q, f]);
+    return out.sort((a, b) => by[f.sort](a.org, b.org));
+  }, [orgs, keysBySlug, titleIndex, q, f]);
 
   // Re-run the card entrance when filters or sort change (not on every keystroke).
-  const animKey = JSON.stringify([f.years, f.allYears, f.foundation, f.skills, f.paidOnly, f.acceptingOnly, f.sort]);
+  const animKey = JSON.stringify([f.years, f.allYears, f.foundation, f.skills, f.paidOnly, f.acceptingOnly, f.soonOnly, f.sort]);
 
   const activeCount =
-    f.years.length + (f.foundation ? 1 : 0) + f.skills.length + (f.paidOnly ? 1 : 0) + (f.acceptingOnly ? 1 : 0);
+    f.years.length +
+    (f.foundation ? 1 : 0) +
+    f.skills.length +
+    (f.paidOnly ? 1 : 0) +
+    (f.acceptingOnly ? 1 : 0) +
+    (f.soonOnly ? 1 : 0);
 
-  const panelProps = { f, set, years, foundations, skills, activeCount, clearAll };
+  const panelProps = { f, set, years, steadyYears, foundations, skills, activeCount, clearAll };
 
   return (
     <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] md:grid-cols-[240px_minmax(0,1fr)]">
@@ -224,6 +288,7 @@ export function Explorer({
           ))}
           {f.paidOnly && <ActiveChip label="Paid" onRemove={() => set({ paidOnly: false })} />}
           {f.acceptingOnly && <ActiveChip label="Accepting now" onRemove={() => set({ acceptingOnly: false })} />}
+          {f.soonOnly && <ActiveChip label="Opening soon" onRemove={() => set({ soonOnly: false })} />}
           {(activeCount > 0 || f.q) && (
             <button type="button" onClick={clearAll} className="font-medium text-accent underline-offset-4 hover:underline">
               Clear all
@@ -250,9 +315,9 @@ export function Explorer({
             key={animKey}
             className="mt-5 grid grid-cols-1 gap-4 min-[600px]:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3"
           >
-            {results.map((o, i) => (
-              <li key={o.slug} className="animate-fade-up" style={{ "--d": `${Math.min(i, 11) * 40}ms` } as CSSProperties}>
-                <OrgCard org={o} allYears={years} highlight={f.years} />
+            {results.map(({ org, hit }, i) => (
+              <li key={org.slug} className="animate-fade-up" style={{ "--d": `${Math.min(i, 11) * 40}ms` } as CSSProperties}>
+                <OrgCard org={org} allYears={years} highlight={f.years} hit={hit} />
               </li>
             ))}
           </ul>
@@ -270,6 +335,7 @@ type PanelProps = {
   f: Filters;
   set: (patch: Partial<Filters>) => void;
   years: number[];
+  steadyYears: number[];
   foundations: { name: string; orgs: number }[];
   skills: { name: string; orgs: number }[];
   activeCount: number;
@@ -278,13 +344,16 @@ type PanelProps = {
   showSort?: boolean;
 };
 
-function FilterPanel({ f, set, years, foundations, skills, activeCount, clearAll, idPrefix, showSort }: PanelProps) {
+function FilterPanel({ f, set, years, steadyYears, foundations, skills, activeCount, clearAll, idPrefix, showSort }: PanelProps) {
   const [showAllFoundations, setShowAllFoundations] = useState(false);
   const [skillQuery, setSkillQuery] = useState("");
   const visibleFoundations = showAllFoundations ? foundations : foundations.slice(0, 6);
+  const sq = skillQuery.trim().toLowerCase();
+  // "golang" or "wasm" in the skill box still shows the merged Go / WebAssembly chip.
+  const sqAlias = sq ? aliasFor(sq)?.toLowerCase() : undefined;
   const visibleSkills = skills
-    .filter((s) => !skillQuery || s.name.toLowerCase().includes(skillQuery.toLowerCase()))
-    .slice(0, skillQuery ? 40 : 20);
+    .filter((s) => !sq || s.name.toLowerCase().includes(sq) || (!!sqAlias && skillKey(s.name) === sqAlias))
+    .slice(0, sq ? 40 : 20);
 
   return (
     <div className="space-y-8">
@@ -318,6 +387,12 @@ function FilterPanel({ f, set, years, foundations, skills, activeCount, clearAll
           checked={f.acceptingOnly}
           onChange={(v) => set({ acceptingOnly: v })}
         />
+        <Switch
+          id={`${idPrefix}-soon`}
+          label="Opening for applications soon"
+          checked={f.soonOnly}
+          onChange={(v) => set({ soonOnly: v })}
+        />
       </fieldset>
 
       <fieldset>
@@ -350,6 +425,7 @@ function FilterPanel({ f, set, years, foundations, skills, activeCount, clearAll
             onChange={(v) => set({ allYears: v })}
           />
         </div>
+        {steadyYears.length > 1 && <SteadyShortcut f={f} set={set} steadyYears={steadyYears} />}
       </fieldset>
 
       <fieldset>
@@ -398,7 +474,7 @@ function FilterPanel({ f, set, years, foundations, skills, activeCount, clearAll
         />
         <div className="flex flex-wrap gap-1.5">
           {visibleSkills.map((s) => {
-            const on = f.skills.some((x) => x.toLowerCase() === s.name.toLowerCase());
+            const on = f.skills.some((x) => skillKey(x) === skillKey(s.name));
             return (
               <button
                 key={s.name}
@@ -406,7 +482,7 @@ function FilterPanel({ f, set, years, foundations, skills, activeCount, clearAll
                 aria-pressed={on}
                 onClick={() =>
                   set({
-                    skills: on ? f.skills.filter((x) => x.toLowerCase() !== s.name.toLowerCase()) : [...f.skills, s.name],
+                    skills: on ? f.skills.filter((x) => skillKey(x) !== skillKey(s.name)) : [...f.skills, s.name],
                   })
                 }
                 className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors active:scale-[0.97] ${
@@ -423,6 +499,34 @@ function FilterPanel({ f, set, years, foundations, skills, activeCount, clearAll
         </div>
       </fieldset>
     </div>
+  );
+}
+
+/** One click selects the recent full seasons with "every selected year" on: the orgs that keep coming back. */
+function SteadyShortcut({
+  f,
+  set,
+  steadyYears,
+}: {
+  f: Filters;
+  set: (patch: Partial<Filters>) => void;
+  steadyYears: number[];
+}) {
+  const label = `Every year from ${steadyYears[0]} to ${steadyYears.at(-1)}`;
+  const on = f.allYears && f.years.length === steadyYears.length && steadyYears.every((y) => f.years.includes(y));
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => set(on ? { years: [], allYears: false } : { years: [...steadyYears], allYears: true })}
+      className={`mt-3 w-full rounded-lg border px-3 py-2 text-left text-[13px] transition-colors active:scale-[0.98] ${
+        on
+          ? "border-primary bg-primary font-semibold text-primary-on"
+          : "border-dashed border-line-strong text-muted hover:border-accent-fill hover:text-ink"
+      }`}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -558,7 +662,20 @@ function ActiveChip({ label, onRemove }: { label: string; onRemove: () => void }
   );
 }
 
-function OrgCard({ org, allYears, highlight }: { org: OrgSummary; allYears: number[]; highlight: number[] }) {
+type Result = { org: OrgSummary; hit?: { title: string; year: number | null } };
+
+function OrgCard({
+  org,
+  allYears,
+  highlight,
+  hit,
+}: {
+  org: OrgSummary;
+  allYears: number[];
+  highlight: number[];
+  /** set when only an older project matched the search; shown instead of the latest one */
+  hit?: Result["hit"];
+}) {
   const span = org.years.length > 1 ? `${org.years[0]} to ${org.years.at(-1)}` : String(org.years[0] ?? "");
   return (
     <Link
@@ -587,10 +704,16 @@ function OrgCard({ org, allYears, highlight }: { org: OrgSummary; allYears: numb
         </div>
       </div>
 
-      {org.latest && (
+      {hit ? (
         <p className="mt-4 line-clamp-2 min-h-[2.75rem] text-sm leading-relaxed text-muted">
-          <span className="font-medium text-ink">Latest:</span> {org.latest.title}
+          <span className="font-medium text-ink">Matched{hit.year ? ` (${hit.year})` : ""}:</span> {hit.title}
         </p>
+      ) : (
+        org.latest && (
+          <p className="mt-4 line-clamp-2 min-h-[2.75rem] text-sm leading-relaxed text-muted">
+            <span className="font-medium text-ink">Latest:</span> {org.latest.title}
+          </p>
+        )
       )}
 
       <div className="mt-4">

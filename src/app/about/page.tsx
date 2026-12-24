@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { formatDate, getSite } from "@/lib/data";
+import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
+import { STIPEND, usd } from "@/lib/stipend";
 
 export const metadata: Metadata = {
   title: "About this LFX Mentorship explorer",
@@ -32,10 +34,25 @@ export default function About() {
       <ul className="mt-3 list-disc space-y-2 pl-5 text-muted">
         <li>
           <strong className="text-ink">Paid</strong>: the program lists a sponsor with money on LFX. The amount shown is the
-          total sponsorship for that program, not what one mentee gets. The stipend you get depends on your country.
+          sponsor funding LFX lists for that program; most programs fund one mentee, so it is usually one mentee&apos;s stipend.
+        </li>
+        <li>
+          <strong className="text-ink">What a mentee gets</strong>: for programs starting on or after 1 July 2026, LFX sets the
+          stipend by the country you live in, from {usd(STIPEND.min)} to {usd(STIPEND.max)} (India: {usd(STIPEND.india)}), paid
+          in two halves after the midterm and final evaluations. See LFX&apos;s{" "}
+          <a href={STIPEND.url} target="_blank" rel="noreferrer" className="text-accent underline-offset-4 hover:underline">
+            stipend table
+            <ArrowUpRight size={12} weight="bold" className="ml-0.5 inline align-baseline" aria-hidden="true" />
+            <span className="sr-only"> (opens on LFX)</span>
+          </a>{" "}
+          (checked {STIPEND.checked}).
         </li>
         <li>
           <strong className="text-ink">Unpaid</strong>: no sponsor is listed, or the title itself says unpaid.
+        </li>
+        <li>
+          <strong className="text-ink">Pay not listed yet</strong>: the program is listed for a coming term but has no sponsor
+          on LFX yet. A sponsor may still be added before it opens, so it is not counted as unpaid.
         </li>
         <li>Always open the program on LFX and check its Sponsors tab before you apply.</li>
       </ul>

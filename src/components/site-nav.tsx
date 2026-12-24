@@ -22,7 +22,7 @@ export function SiteNav() {
         <span className="font-display text-[22px] font-extrabold leading-none tracking-[-0.04em]" translate="no">
           {/* Two-tone: navy "LFX" + bright blue "Orgs"; in dark mode near-white "LFX" + bright blue "Orgs" */}
           <span className="text-[#0B3A75] dark:text-[#F2F4F7]">LFX</span>
-          <span className="ml-1.5 text-[#009AFF] transition-colors group-hover:text-[#0077d9] dark:text-[#33ADFF] dark:group-hover:text-[#7AC0FA]">
+          <span className="ml-1.5 text-[#0277D9] transition-colors group-hover:text-[#0266bb]">
             Orgs
           </span>
         </span>
@@ -60,7 +60,7 @@ export function SiteNav() {
           href="https://mentorship.linuxfoundation.org/programs"
           target="_blank"
           rel="noreferrer"
-          className="hidden h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-on transition-colors hover:bg-primary-hover active:scale-[0.98] sm:inline-flex"
+          className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-on transition-colors hover:bg-primary-hover active:scale-[0.98] sm:inline-flex"
         >
           Apply on LFX
           <ArrowUpRight size={14} weight="bold" aria-hidden="true" />

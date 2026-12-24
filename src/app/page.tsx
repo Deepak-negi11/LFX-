@@ -3,7 +3,7 @@ import { CountUp } from "@/components/count-up";
 import { Explorer } from "@/components/explorer";
 import { OpenNow } from "@/components/open-now";
 import { OrgLogo } from "@/components/org-logo";
-import { getOpenPrograms, getOrgSummaries, getSite } from "@/lib/data";
+import { getOpenPrograms, getOrgSummaries, getSite, getSteadyYears, getUpcomingPrograms } from "@/lib/data";
 import { absUrl, jsonLd, SITE_NAME } from "@/lib/site";
 
 /** Stagger helper for the entrance animation. */
@@ -24,7 +24,7 @@ export default function Home() {
   ];
 
   return (
-    <Explorer orgs={orgs} years={site.years} foundations={site.foundations} skills={site.skills}>
+    <Explorer orgs={orgs} years={site.years} steadyYears={getSteadyYears()} foundations={site.foundations} skills={site.skills}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={jsonLd({
@@ -45,12 +45,6 @@ export default function Home() {
         aria-labelledby="page-title"
         className="relative isolate -mx-4 overflow-hidden px-4 pb-6 pt-12 text-center sm:-mx-6 sm:px-6 sm:pt-16 md:-mx-8 md:px-8"
       >
-        {/* Small semicircle glow at the top (decorative) */}
-        <div
-          aria-hidden="true"
-          className="animate-breathe pointer-events-none absolute left-1/2 top-0 -z-10 h-[230px] w-[min(600px,92%)] rounded-b-full bg-[radial-gradient(ellipse_at_top,rgb(122_192_250/0.42),transparent_72%)] dark:bg-[radial-gradient(ellipse_at_top,rgb(122_192_250/0.4),rgb(0_154_255/0.12)_45%,transparent_72%)]"
-        />
-
         {/* Stacked org logos; they spread apart on hover */}
         <div
           className="animate-fade-up group inline-flex items-center gap-3 rounded-full border border-line bg-surface/80 py-1.5 pl-1.5 pr-4 shadow-card backdrop-blur"
@@ -90,7 +84,7 @@ export default function Home() {
           style={delay(90)}
         >
           Find your LFX{" "}
-          <span className="bg-gradient-to-r from-[#009AFF] to-[#7AC0FA] bg-clip-text pb-1 text-transparent dark:bg-none dark:text-[#7AC0FA]">
+          <span className="text-[#0277D9]">
             Mentorship
           </span>{" "}
           org
@@ -125,7 +119,12 @@ export default function Home() {
         </dl>
       </section>
       <div className="animate-fade-up" style={delay(360)}>
-        <OpenNow programs={getOpenPrograms()} acceptingOrgs={accepting} />
+        <OpenNow
+          programs={getOpenPrograms()}
+          upcoming={getUpcomingPrograms()}
+          acceptingOrgs={accepting}
+          soonOrgs={orgs.filter((o) => o.openingSoon).length}
+        />
       </div>
     </Explorer>
   );

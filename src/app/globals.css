@@ -7,10 +7,11 @@
   Design tokens.
   Default theme is light (white). Dark is opt-in via the header switch (data-theme="dark").
   Neutrals: one zinc grey family, so dark mode reads as dark, not navy.
-  Blue: brand blue rgb(0, 154, 255) = #009AFF.
-    --accent-fill   #009AFF for highlights: active chips, bars, year strip, focus rings
-    --primary       deeper blue of the same hue for buttons with white text (#009AFF + white is only 3:1)
-    --accent        blue for text and links (passes WCAG AA on the page background)
+  Blue: one brand blue everywhere, #0277D9 (rgb 2 119 217), in both themes. No lighter tints
+  of it as solid colours; only see-through washes of the same blue for soft backgrounds.
+    --accent / --accent-fill / --primary / --sky   #0277D9 for text, links, buttons, chips, bars, rings
+    #0277D9 on white is 4.5:1 (passes AA); on the dark background it is about 4:1, fine for
+    bold and large text, borderline for small body text.
   Status colours (semantic only): green = accepting, orange = in progress.
   Radius rule: cards 12px (rounded-xl), controls 8px (rounded-lg), tags 6px (rounded-md).
   Type: Plus Jakarta Sans for UI, Bricolage Grotesque for headings, tabular numbers.
@@ -25,21 +26,20 @@
   --text: #171717;
   --muted: #5b616e;
   --faint: #9aa0ab;
-  --accent: #0069c2;
-  --accent-hover: #00539a;
-  --accent-fill: #009aff;
-  --accent-fill-hover: #2eabff;
-  --accent-soft: #e9f5ff;
-  --accent-soft-hover: #d8edff;
-  --accent-on: #04121e;
-  --primary: #0077d9;
-  --primary-hover: #0066bb;
-  /* logo two-tone (top / bottom) */
+  --accent: #0277d9;
+  --accent-hover: #0266bb;
+  --accent-fill: #0277d9;
+  --accent-fill-hover: #0266bb;
+  --accent-soft: rgb(2 119 217 / 0.08);
+  --accent-soft-hover: rgb(2 119 217 / 0.14);
+  --accent-on: #ffffff;
+  --primary: #0277d9;
+  --primary-hover: #0266bb;
   --primary-on: #ffffff;
-  /* light blue #7AC0FA: fills, borders and glows only (too light for text on white) */
-  --sky: #7ac0fa;
-  --sky-soft: rgb(122 192 250 / 0.16);
-  --sky-line: #a9d6fc;
+  /* same blue; the soft/line versions are see-through washes of it, not a lighter colour */
+  --sky: #0277d9;
+  --sky-soft: rgb(2 119 217 / 0.08);
+  --sky-line: rgb(2 119 217 / 0.35);
   --ok: #0b7a43;
   --ok-soft: #e6f6ed;
   --warn: #b45309;
@@ -59,15 +59,17 @@
   --text: #ededef;
   --muted: #a1a1aa;
   --faint: #63636b;
-  --accent: #4db8ff;
-  --accent-hover: #80ccff;
-  --accent-soft: rgb(0 154 255 / 0.12);
-  --accent-soft-hover: rgb(0 154 255 / 0.2);
-  --primary: #0077d9;
-  --primary-hover: #0a84e8;
-  --sky: #7ac0fa;
-  --sky-soft: rgb(122 192 250 / 0.09);
-  --sky-line: rgb(122 192 250 / 0.5);
+  --accent: #0277d9;
+  --accent-hover: #0266bb;
+  --accent-fill: #0277d9;
+  --accent-fill-hover: #0266bb;
+  --accent-soft: rgb(2 119 217 / 0.16);
+  --accent-soft-hover: rgb(2 119 217 / 0.24);
+  --primary: #0277d9;
+  --primary-hover: #0266bb;
+  --sky: #0277d9;
+  --sky-soft: rgb(2 119 217 / 0.14);
+  --sky-line: rgb(2 119 217 / 0.5);
   --ok: #4ade80;
   --ok-soft: rgb(74 222 128 / 0.12);
   --warn: #fbbf24;
@@ -193,22 +195,6 @@ h3 {
   animation: grow-x 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--d, 0ms);
 }
-@keyframes breathe {
-  from {
-    opacity: 0.55;
-    transform: translateX(-50%) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) scale(1.04);
-  }
-}
-/* Small semicircle glow at the top of the hero; it slowly breathes. */
-.animate-breathe {
-  /* the keyframes also centre it (translateX(-50%)), so no extra translate class */
-  animation: breathe 6s ease-in-out infinite alternate both;
-}
-
 /* Scroll areas without a heavy scrollbar (side menu). */
 .scroll-quiet {
   scrollbar-width: none;

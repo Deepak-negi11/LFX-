@@ -27,11 +27,11 @@ export const C = {
   text: "#F2F4F7",
   muted: "#A1A1AA",
   faint: "#3A3A3F",
-  blue: "#009AFF",
-  sky: "#7AC0FA",
+  blue: "#0277D9",
+  sky: "#0277D9",
 };
 
-/** Dark canvas with the soft blue semicircle glow and the wordmark at the bottom. */
+/** Dark canvas with the wordmark at the bottom. */
 export function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div
@@ -46,17 +46,6 @@ export function Frame({ children }: { children: React.ReactNode }) {
         fontFamily: "Body",
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          top: -220,
-          left: 300,
-          width: 600,
-          height: 440,
-          borderRadius: 9999,
-          background: "radial-gradient(circle, rgba(122,192,250,0.30) 0%, rgba(0,154,255,0.10) 45%, rgba(23,23,23,0) 70%)",
-        }}
-      />
       <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>{children}</div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 28 }}>
         <div style={{ display: "flex", fontFamily: "Display", fontWeight: 800, letterSpacing: -1 }}>
